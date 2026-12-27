@@ -91,7 +91,8 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.cad.system_animations = self.system_animations.current();
         // Consume control/open/screenshot queues and time-based autosave, including hidden ticks.
-        self.cad.guarded_logic(ctx);
+        // The page "Report a Bug" keeps its keys, clicks and dropped files to itself.
+        craft_publik::report::behind(ctx, || self.cad.guarded_logic(ctx));
         // Host frame work runs here, once per frame, and so also on a hidden logic-only tick (which
         // never reaches `App::ui`): native menus stay current, the spacemouse still navigates and a
         // workspace changed while hidden is persisted. `current_pass_index()` is zero on the first
@@ -118,15 +119,18 @@ impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         follow_desktop(raw, self.desktop_theme.current());
         self.cad.raw_input_hook(ctx, raw);
-        cadcraft_ui_egui::cmdline::capture_tab(ctx, raw);
+        // On the page "Report a Bug" Tab goes from control to control.
+        if !craft_publik::report::is_open() {
+            cadcraft_ui_egui::cmdline::capture_tab(ctx, raw);
+        }
     }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // Sign in with publik comes first: the gate draws itself until the person is signed in
         // (and, the first time, has chosen how the app pays for AI). Nothing of the app shows before.
-        if !self.gate.ui(ui) {
-            return;
+        // The gate also draws the page "Report a Bug" in place of the app.
+        if self.gate.ui(ui) {
+            self.cad.guarded_ui(ui);
         }
-        self.cad.guarded_ui(ui);
         #[cfg(target_os = "macos")]
         craft_window::title_bar::sync_movable(ui.ctx(), &mut self.movable);
     }

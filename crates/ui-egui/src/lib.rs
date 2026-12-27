@@ -650,12 +650,16 @@ impl CadApp {
     pub fn open_failed(&mut self, e: impl Into<String>) {
         let e = e.into();
         self.session.echo(e.clone());
-        self.set_status(e);
+        self.opened(Err(e));
     }
 
     fn opened(&mut self, r: Result<Value, String>) {
         match r {
-            Err(e) => self.set_status(e),
+            Err(e) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                craft_publik::report::message(&e);
+                self.set_status(e);
+            }
             Ok(v) => {
                 self.ui.start_tab = false;
                 // A drawing that opened on the view it was saved at keeps it (#1626).
@@ -921,6 +925,9 @@ impl CadApp {
             chrome::file_tabs(self, ui);
         }
         let has_doc = !self.session.docs.is_empty() && !self.ui.start_tab;
+        // For the lines "Also sent" of a bug report.
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::page(if has_doc { "Drawing" } else { "Start" });
         if has_doc && !self.ui.show_toolsets {
             palettes::toolsets_strip(self, ui);
         }

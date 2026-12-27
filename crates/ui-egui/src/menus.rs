@@ -131,6 +131,8 @@ pub const UI_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("ui.dialog.dsettings", "Drafting Settings...", &[], None),
     #[cfg(not(target_arch = "wasm32"))]
     ("ui.updates.check", "Check for Updates…", &["Help", "Check for Updates…"], None),
+    #[cfg(not(target_arch = "wasm32"))]
+    ("ui.reportbug", "Report a Bug", &["Help", "Report a Bug"], None),
     ("ui.dialog.about", "About CADCraft", &["Help", "About CADCraft"], None),
     ("ui.dialog.commands", "Command Reference", &["Help", "CADCraft Help"], Some("F1")),
     ("ui.toggle.history", "Command History", &["Window", "Command History"], Some("F2")),
@@ -543,6 +545,12 @@ fn run_ui_command_inner(app: &mut CadApp, id: &str, params: &Value) -> Option<Re
             crate::updates_ui::check_now(app);
             Ok(Value::Null)
         }
+        // publik's page, drawn in place of the app.
+        #[cfg(not(target_arch = "wasm32"))]
+        "ui.reportbug" => {
+            craft_publik::report::open();
+            Ok(Value::Null)
+        }
         "ui.dialog.close" => {
             app.ui.dialog = None;
             Ok(Value::Null)
@@ -826,6 +834,17 @@ pub fn activate(app: &mut CadApp, id: &str) {
 /// the keyboard, in the main window or a floating panel's own window, the field gets the key
 /// and the drawing command does not run.
 pub fn activate_native(app: &mut CadApp, ctx: &egui::Context, id: &str) {
+    // The page "Report a Bug" covers the app: Cut, Copy, Paste and Select All are for its text, and
+    // no command runs beneath it.
+    #[cfg(not(target_arch = "wasm32"))]
+    if craft_publik::report::is_open() {
+        match text_command(id, ctx.os().is_mac()) {
+            Some(TextCommand::Paste) => ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste),
+            Some(TextCommand::Events(events)) => ctx.input_mut(|i| i.events.extend(events)),
+            None => {}
+        }
+        return;
+    }
     let (Some(window), Some(text)) = (text_field_window(ctx), text_command(id, ctx.os().is_mac())) else {
         activate(app, id);
         return;

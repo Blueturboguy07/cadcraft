@@ -20,6 +20,8 @@ pub struct NativeMenu {
     /// immediately: `now_ms` starts near zero, so the old `0.0` sentinel suppressed the first
     /// ~300 ms of menu enablement.
     last_refresh: f64,
+    /// Whether the page "Report a Bug" was open at the last refresh.
+    report_open: bool,
     /// The recent files File ▸ Open Recent lists now (it is rebuilt when they change).
     recent: Vec<String>,
     counter: usize,
@@ -85,6 +87,7 @@ impl NativeMenu {
             predefined,
             language,
             last_refresh: f64::NEG_INFINITY,
+            report_open: false,
             recent: app.ui.recent_files.clone(),
             counter,
             events,
@@ -132,13 +135,19 @@ impl NativeMenu {
             }
         }
         let now = cadcraft_ui_egui::now_ms();
-        if !refresh_due(now, self.last_refresh) {
+        let report_open = craft_publik::report::is_open();
+        if report_open == self.report_open && !refresh_due(now, self.last_refresh) {
             return;
         }
-        self.last_refresh = now;
+        (self.last_refresh, self.report_open) = (now, report_open);
         let typing = menus::text_field_window(ctx).is_some();
         for (cmd, _, item) in self.items.values() {
-            let en = (typing && menus::edits_text(cmd)) || cadcraft_engine::find_command(cmd).is_none_or(|c| (c.enabled)(&app.session).is_ok());
+            // While the page "Report a Bug" is open, only its text takes a command (`activate_native`).
+            let en = if report_open {
+                menus::edits_text(cmd)
+            } else {
+                (typing && menus::edits_text(cmd)) || cadcraft_engine::find_command(cmd).is_none_or(|c| (c.enabled)(&app.session).is_ok())
+            };
             item.set_enabled(en);
         }
     }

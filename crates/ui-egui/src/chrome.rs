@@ -61,6 +61,10 @@ fn title_left(left: f32, width: f32, text_w: f32) -> f32 {
     (left + (width - text_w) / 2.0).max(left + MAC_CONTENT_LEFT)
 }
 
+/// Room at the right end of the top row for the round "Report a Bug" button (the web build has no
+/// publik module).
+const REPORT_SLOT: f32 = if cfg!(target_arch = "wasm32") { 0.0 } else { 40.0 };
+
 /// Title row (with the integrated macOS title bar) and the Tool Bar.
 pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
@@ -77,12 +81,24 @@ pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
             };
             // Centred on the traffic lights' centre line (the row's middle): with the system font
             // the capitals' middle is the text box's middle, so no optical nudge.
-            let galley = ui.painter().layout_no_wrap(title, egui::FontId::proportional(13.0), t.text_dim);
-            let x = title_left(r.left(), r.width(), galley.size().x);
+            // A long drawing name is cut before the "Report a Bug" button.
+            let room = r.width() - MAC_CONTENT_LEFT - REPORT_SLOT;
+            let (galley, _) = elided(ui.painter(), &title, egui::FontId::proportional(13.0), t.text_dim, room);
+            let x = title_left(r.left(), r.width(), galley.size().x).min(r.right() - REPORT_SLOT - galley.size().x);
             ui.painter().galley(pos2(x, r.top() + (title_h - galley.size().y) / 2.0), galley, t.text_dim);
         }
+        // "Report a Bug" is at the right end of the title row, or of the tool bar without one.
+        #[cfg(not(target_arch = "wasm32"))]
+        if title_h + tb_h > 0.0 {
+            let (h, size) = if title_h > 0.0 { (title_h, 24.0) } else { (tb_h, 26.0) };
+            let at = Rect::from_min_size(pos2(r.right() - 8.0 - size, r.top() + (h - size) / 2.0), vec2(size, size));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(at), |ui| craft_publik::report::button(ui, size));
+        }
         if tb_h > 0.0 {
-            let row = Rect::from_min_size(pos2(r.left(), r.top() + title_h), vec2(r.width(), tb_h));
+            let mut row = Rect::from_min_size(pos2(r.left(), r.top() + title_h), vec2(r.width(), tb_h));
+            if title_h == 0.0 {
+                row.max.x -= REPORT_SLOT;
+            }
             let mut x = r.left() + if app.integrated_titlebar { 120.0 } else { 12.0 };
             let size = 26.0;
             let mut clicked = None;
