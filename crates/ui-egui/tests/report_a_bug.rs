@@ -37,10 +37,11 @@ fn report_a_bug_button_covers_nothing_in_the_smallest_window() {
     app.ui.start_tab = false;
     app.integrated_titlebar = true;
     app.session.state_mut().unwrap().title = format!("{}.dwg", "long name ".repeat(30));
-    let mut h = Harness::builder().with_size(egui::vec2(900.0, 560.0)).build_ui_state(|ui, app: &mut CadApp| app.ui(ui), app);
+    // The app gets 900 x 560: the harness keeps a margin of 8 points on each side.
+    let mut h = Harness::builder().with_size(egui::vec2(916.0, 576.0)).build_ui_state(|ui, app: &mut CadApp| app.ui(ui), app);
     h.run_steps(5);
     let button = h.get_by_label("Report a Bug").rect();
-    assert!(button.right() <= 900.0 && button.bottom() <= 28.0, "{button}");
+    assert!(button.right() <= 908.0 && button.bottom() <= 36.0, "{button}");
     let title = h.output().shapes.iter().find_map(|s| match &s.shape {
         egui::Shape::Text(t) if t.galley.text().starts_with("CADCraft  ") => Some(t.visual_bounding_rect()),
         _ => None,
