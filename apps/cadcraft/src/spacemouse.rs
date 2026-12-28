@@ -84,6 +84,7 @@ impl SpaceMouse {
         let allowed = app.spacemouse.settings.enabled
             && ctx.input(|i| i.focused)
             && !app.ui.start_tab
+            && !craft_publik::report::is_open()
             && app.ui.dialog.is_none()
             && app.closing.is_none()
             && app.canvas.rect.is_some()

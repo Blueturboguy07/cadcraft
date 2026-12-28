@@ -71,6 +71,9 @@ impl CadApp {
         if self.quit_confirmed || !self.session.docs.iter().any(|d| d.is_dirty()) {
             return false;
         }
+        // Quitting while the page "Report a Bug" is open: the question must be seen. Its text stays.
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::close();
         if self.closing.is_none() {
             let uids = self.session.docs.iter().map(|d| d.uid).collect();
             self.closing = Some(Closing { queue: uids, asking: None, quit: true });
